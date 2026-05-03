@@ -16,7 +16,7 @@ GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 if not GROQ_API_KEY:
-    raise ValueError("GROQ API KEY is not set in the .env file")
+    logger.error("GROQ_API_KEY is not set. Please add it to your environment variables.")
 
 def process_image(image_path, query):
     try:
