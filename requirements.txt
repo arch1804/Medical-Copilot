@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+jinja2
+python-multipart
+starlette
+Pillow
+requests
+python-dotenv
+python-jose
+passlib
+bcrypt
