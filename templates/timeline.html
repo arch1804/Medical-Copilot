@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Timeline | Medical Copilot</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <script src="https://kit.fontawesome.com/your-fontawesome-kit.js" crossorigin="anonymous"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-indigo-950 to-gray-900 text-gray-300">
+
+    <div class="container mx-auto p-6 max-w-5xl">
+        <!-- Header & Nav -->
+        <div class="flex items-center justify-between mb-10 relative">
+            <a href="/" class="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg transition-colors flex items-center space-x-2 border border-white/10 backdrop-blur-md z-10">
+                <i class="fas fa-arrow-left"></i>
+                <span class="font-medium">Back to Dashboard</span>
+            </a>
+            
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <span class="text-4xl mr-3 pointer-events-auto">📈</span>
+                <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-400 to-red-400 pointer-events-auto">Health Timeline</h1>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="glass-panel p-8 sm:p-10 rounded-3xl relative overflow-hidden">
+            <!-- Decorative Glow -->
+            <div class="absolute -top-40 -right-40 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-red-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 mb-8 border-b border-white/10 pb-6">
+                <h2 class="text-2xl font-bold text-white mb-2 tracking-wide">Fasting Blood Sugar Tracker</h2>
+                <div class="flex items-center space-x-6 mt-4">
+                    <!-- Legend -->
+                    <div class="flex items-center space-x-2">
+                        <div class="w-4 h-4 rounded-full bg-gradient-to-br from-orange-400 to-red-500 shadow-lg shadow-orange-500/30"></div>
+                        <span class="text-sm font-medium text-gray-300">Your Readings (mg/dL)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-6 border-b-2 border-dashed border-emerald-400"></div>
+                        <span class="text-sm font-medium text-gray-300">Normal Baseline (< 100 mg/dL)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Container -->
+            <div class="relative w-full h-[400px] sm:h-[500px] z-10 w-full rounded-2xl bg-gray-900/40 p-4 border border-white/5 shadow-inner">
+                <div id="loadingIndicator" class="absolute inset-0 flex flex-col items-center justify-center text-orange-400 animate-pulse bg-gray-900/50 backdrop-blur-sm z-20 rounded-2xl">
+                    <i class="fas fa-circle-notch fa-spin text-4xl mb-4"></i>
+                    <p class="font-medium tracking-widest uppercase text-sm">Loading Historical Data...</p>
+                </div>
+                <canvas id="bloodSugarChart"></canvas>
+            </div>
+            
+        </div>
+    </div>
+
+    <!-- Chart Configuration Script -->
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const ctx = document.getElementById('bloodSugarChart').getContext('2d');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+
+            try {
+                // Fetch data from backend
+                const response = await fetch('/api/timeline_data');
+                const timelineData = await response.json();
+                
+                // Hide Loader
+                loadingIndicator.style.display = 'none';
+
+                // Chart.js Theme Preferences
+                Chart.defaults.color = '#9ca3af'; // text-gray-400
+                Chart.defaults.font.family = "'Inter', sans-serif";
+
+                // Create Gradient for Line
+                const gradientLine = ctx.createLinearGradient(0, 0, document.getElementById('bloodSugarChart').clientWidth, 0);
+                gradientLine.addColorStop(0, '#f97316'); // orange-500
+                gradientLine.addColorStop(1, '#ef4444'); // red-500
+
+                // Create Gradient for Fill Area under the line
+                const gradientFill = ctx.createLinearGradient(0, 0, 0, 400);
+                gradientFill.addColorStop(0, 'rgba(249, 115, 22, 0.2)'); // transparent orange
+                gradientFill.addColorStop(1, 'rgba(239, 68, 68, 0.0)');  // fully transparent
+
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: timelineData.labels, // ['10-05-2025', '01-24-2026']
+                        datasets: [
+                            {
+                                label: 'Fasting Blood Sugar',
+                                data: timelineData.data, // [102, 110]
+                                borderColor: gradientLine,
+                                backgroundColor: gradientFill,
+                                borderWidth: 4,
+                                pointBackgroundColor: '#fff',
+                                pointBorderColor: '#f97316',
+                                pointBorderWidth: 3,
+                                pointRadius: 6,
+                                pointHoverRadius: 9,
+                                fill: true,
+                                tension: 0.4 // Smooth curves
+                            },
+                            {
+                                // Static Normal Baseline Dataset
+                                label: 'Normal Baseline',
+                                data: Array(timelineData.labels.length).fill(timelineData.normal_limit),
+                                borderColor: '#34d399', // emerald-400
+                                borderDash: [10, 10],   // Dashed Line
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                pointHitRadius: 0,
+                                fill: false,
+                                tension: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        plugins: {
+                            legend: {
+                                display: false // Customized HTML legend above chart
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(17, 24, 39, 0.9)', // gray-900
+                                titleColor: '#fff',
+                                titleFont: { size: 14, weight: 'bold' },
+                                bodyFont: { size: 14 },
+                                padding: 12,
+                                cornerRadius: 8,
+                                borderColor: 'rgba(255,255,255,0.1)',
+                                borderWidth: 1,
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.dataset.label}: ${context.parsed.y} mg/dL`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: {
+                                    color: 'rgba(255, 255, 255, 0.05)',
+                                    drawBorder: false
+                                },
+                                ticks: { padding: 10 }
+                            },
+                            y: {
+                                grid: {
+                                    color: 'rgba(255, 255, 255, 0.05)',
+                                    drawBorder: false
+                                },
+                                border: { dash: [5, 5] },
+                                suggestedMin: 80,
+                                suggestedMax: 140,
+                                ticks: {
+                                    padding: 10,
+                                    callback: function(value) {
+                                        return value + ' mg/dL';
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+
+            } catch (error) {
+                loadingIndicator.innerHTML = '<i class="fas fa-exclamation-triangle text-4xl mb-4 text-red-500"></i><p class="text-red-400 font-medium">Failed to load data. Please try again.</p>';
+                console.error("Error loading timeline data:", error);
+            }
+        });
+    </script>
+</body>
+</html>

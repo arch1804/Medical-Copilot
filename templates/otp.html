@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify OTP — Medical Copilot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(168,85,247,.25); }
+            50%      { box-shadow: 0 0 40px rgba(168,85,247,.45); }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50%      { transform: translateY(-8px); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        @keyframes success-pop {
+            0%   { transform: scale(1); }
+            50%  { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .animate-fade-in-up { animation: fadeInUp .7s ease-out forwards; }
+        .delay-100 { animation-delay: .1s; opacity: 0; }
+        .delay-200 { animation-delay: .2s; opacity: 0; }
+        .delay-300 { animation-delay: .3s; opacity: 0; }
+        .delay-400 { animation-delay: .4s; opacity: 0; }
+
+        .glass-card {
+            background: rgba(30, 30, 60, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,.25);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #8b5cf6, #6366f1);
+            transition: all .3s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #7c3aed, #4f46e5);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(139,92,246,.4);
+        }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary:disabled {
+            opacity: .6; cursor: not-allowed;
+            transform: none !important; box-shadow: none !important;
+        }
+
+        .otp-input {
+            background: rgba(15, 15, 35, 0.8);
+            border: 2px solid rgba(255,255,255,.45);
+            transition: all .3s ease;
+            caret-color: #8b5cf6;
+            color: #ffffff;
+        }
+        .otp-input:focus {
+            border-color: #a78bfa;
+            box-shadow: 0 0 0 3px rgba(139,92,246,.4);
+            background: rgba(15, 15, 35, 0.95);
+        }
+        .otp-input.filled {
+            border-color: #a78bfa;
+            background: rgba(139,92,246,.2);
+        }
+        .otp-input.error {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 0 3px rgba(239,68,68,.2) !important;
+        }
+        .otp-input.success {
+            border-color: #22c55e !important;
+            box-shadow: 0 0 0 3px rgba(34,197,94,.2) !important;
+        }
+
+        .pulse-glow { animation: pulse-glow 3s ease-in-out infinite; }
+        .float-anim { animation: float 4s ease-in-out infinite; }
+        .shake      { animation: shake .5s ease-in-out; }
+        .success-pop { animation: success-pop .4s ease; }
+
+        .toast {
+            position: fixed; top: 24px; right: 24px;
+            padding: 16px 24px; border-radius: 12px;
+            font-size: 14px; font-weight: 500;
+            z-index: 1000; opacity: 0;
+            transform: translateX(100px);
+            transition: all .4s cubic-bezier(.68,-.55,.27,1.55);
+        }
+        .toast.show { opacity: 1; transform: translateX(0); }
+        .toast-success { background: rgba(34,197,94,.15); border: 1px solid rgba(34,197,94,.3); color: #86efac; }
+        .toast-error   { background: rgba(239,68,68,.15);  border: 1px solid rgba(239,68,68,.3);  color: #fca5a5; }
+
+        .bg-mesh {
+            position: fixed; inset: 0; z-index: -1;
+            background:
+                radial-gradient(ellipse at 20% 50%, rgba(120,80,220,.15) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(99,102,241,.12) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(168,85,247,.1)  0%, transparent 50%),
+                linear-gradient(to bottom right, #0f172a, #1e1b4b, #0f172a);
+        }
+
+        .timer-ring {
+            width: 48px; height: 48px;
+        }
+        .timer-ring circle {
+            fill: none; stroke-width: 3;
+            stroke-linecap: round;
+            transform: rotate(-90deg);
+            transform-origin: center;
+        }
+        .timer-ring .bg   { stroke: rgba(255,255,255,.08); }
+        .timer-ring .prog { stroke: #8b5cf6; transition: stroke-dashoffset .5s ease; }
+        .timer-expired .prog { stroke: #ef4444; }
+    </style>
+</head>
+<body class="min-h-screen text-gray-300 flex items-center justify-center p-4">
+    <div class="bg-mesh"></div>
+    <div id="toast" class="toast"></div>
+
+    <div class="w-full max-w-md">
+        <!-- Brand -->
+        <div class="text-center mb-8 animate-fade-in-up">
+            <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500/20 to-indigo-500/20 border border-purple-500/20 mb-4 float-anim">
+                <span class="text-4xl">🔐</span>
+            </div>
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-purple-300 via-violet-300 to-indigo-300 bg-clip-text text-transparent">
+                Verify OTP
+            </h1>
+            <p class="text-gray-500 mt-2 text-sm">
+                Enter the 6-digit code sent to <span id="user-email" class="text-purple-400 font-medium"></span>
+            </p>
+        </div>
+
+        <!-- OTP Card -->
+        <div id="otp-card" class="glass-card rounded-2xl p-8 pulse-glow">
+
+            <!-- OTP Inputs -->
+            <div id="otp-boxes" class="flex justify-center gap-3 mb-6">
+                <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-12 h-14 text-center text-xl font-bold text-white rounded-xl outline-none" data-index="0" />
+                <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-12 h-14 text-center text-xl font-bold text-white rounded-xl outline-none" data-index="1" />
+                <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-12 h-14 text-center text-xl font-bold text-white rounded-xl outline-none" data-index="2" />
+                <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-12 h-14 text-center text-xl font-bold text-white rounded-xl outline-none" data-index="3" />
+                <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-12 h-14 text-center text-xl font-bold text-white rounded-xl outline-none" data-index="4" />
+                <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-12 h-14 text-center text-xl font-bold text-white rounded-xl outline-none" data-index="5" />
+            </div>
+
+            <!-- Timer -->
+            <div class="flex items-center justify-center gap-3 mb-6">
+                <svg class="timer-ring" id="timer-svg" viewBox="0 0 48 48">
+                    <circle class="bg" cx="24" cy="24" r="20" />
+                    <circle class="prog" cx="24" cy="24" r="20"
+                        stroke-dasharray="125.66"
+                        stroke-dashoffset="0"
+                        id="timer-circle" />
+                </svg>
+                <span id="timer-text" class="text-sm text-gray-400 font-mono">05:00</span>
+            </div>
+
+            <!-- Verify Button -->
+            <button id="verify-btn" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm tracking-wide" disabled>
+                Verify Code
+            </button>
+
+            <!-- Resend -->
+            <div class="text-center mt-4">
+                <span class="text-gray-500 text-sm">Didn't receive a code?</span>
+                <button id="resend-btn" class="text-purple-400 hover:text-purple-300 text-sm font-medium ml-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                    Resend OTP
+                </button>
+            </div>
+
+            <!-- Back link -->
+            <div class="text-center mt-4">
+                <a href="/login" class="text-gray-500 hover:text-gray-300 text-xs transition-colors">← Back to login</a>
+            </div>
+        </div>
+
+        <p class="text-center text-gray-600 text-xs mt-8">
+            Code expires in 5 minutes
+        </p>
+    </div>
+
+    <script>
+        /* ─── State ─── */
+        const params  = new URLSearchParams(window.location.search);
+        const email   = params.get('email') || '';
+        document.getElementById('user-email').textContent = email;
+
+        const inputs     = document.querySelectorAll('.otp-input');
+        const verifyBtn  = document.getElementById('verify-btn');
+        const resendBtn  = document.getElementById('resend-btn');
+        const toastEl    = document.getElementById('toast');
+        const timerText  = document.getElementById('timer-text');
+        const timerCircle = document.getElementById('timer-circle');
+        const timerSvg   = document.getElementById('timer-svg');
+        const otpCard    = document.getElementById('otp-card');
+
+        const TOTAL_SEC  = 300; // 5 minutes
+        const CIRCUMFERENCE = 125.66;
+        let remaining = TOTAL_SEC;
+        let resendCooldown = 0;
+
+        /* ─── Toast ─── */
+        function showToast(msg, type = 'success') {
+            toastEl.textContent = msg;
+            toastEl.className = `toast toast-${type} show`;
+            setTimeout(() => toastEl.classList.remove('show'), 5000);
+        }
+
+        /* ─── OTP Input Behaviour ─── */
+        inputs.forEach((inp, i) => {
+            inp.addEventListener('input', (e) => {
+                const v = e.target.value.replace(/\D/g, '');
+                e.target.value = v;
+                if (v && i < inputs.length - 1) inputs[i + 1].focus();
+                e.target.classList.toggle('filled', !!v);
+                checkComplete();
+            });
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && !inp.value && i > 0) {
+                    inputs[i - 1].focus();
+                    inputs[i - 1].value = '';
+                    inputs[i - 1].classList.remove('filled');
+                    checkComplete();
+                }
+            });
+            inp.addEventListener('paste', (e) => {
+                e.preventDefault();
+                const paste = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+                paste.split('').forEach((ch, j) => {
+                    if (inputs[j]) {
+                        inputs[j].value = ch;
+                        inputs[j].classList.add('filled');
+                    }
+                });
+                if (paste.length > 0) inputs[Math.min(paste.length, 5)].focus();
+                checkComplete();
+            });
+        });
+        inputs[0].focus();
+
+        function checkComplete() {
+            const filled = [...inputs].every(i => i.value.length === 1);
+            verifyBtn.disabled = !filled;
+        }
+
+        function getOtp() {
+            return [...inputs].map(i => i.value).join('');
+        }
+
+        /* ─── Timer ─── */
+        const timerInterval = setInterval(() => {
+            remaining--;
+            if (remaining <= 0) {
+                remaining = 0;
+                clearInterval(timerInterval);
+                timerSvg.classList.add('timer-expired');
+                timerText.classList.add('text-red-400');
+                timerText.textContent = 'Expired';
+                resendBtn.disabled = false;
+            } else {
+                const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+                const s = String(remaining % 60).padStart(2, '0');
+                timerText.textContent = `${m}:${s}`;
+            }
+            const offset = CIRCUMFERENCE * (1 - remaining / TOTAL_SEC);
+            timerCircle.setAttribute('stroke-dashoffset', offset);
+        }, 1000);
+
+        /* Enable resend after 30s */
+        setTimeout(() => { resendBtn.disabled = false; }, 30000);
+
+        /* ─── Verify ─── */
+        verifyBtn.addEventListener('click', async () => {
+            const otp = getOtp();
+            if (otp.length !== 6) return;
+
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = 'Verifying…';
+
+            try {
+                const res = await fetch('/verify-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, otp })
+                });
+                const data = await res.json();
+
+                if (res.ok) {
+                    inputs.forEach(i => i.classList.add('success'));
+                    otpCard.classList.add('success-pop');
+                    showToast('✅ Verified! Redirecting…', 'success');
+                    setTimeout(() => { window.location.href = '/'; }, 1200);
+                } else {
+                    inputs.forEach(i => i.classList.add('error'));
+                    otpCard.classList.add('shake');
+                    showToast(data.detail || 'Invalid OTP', 'error');
+                    setTimeout(() => {
+                        inputs.forEach(i => { i.classList.remove('error'); i.value = ''; i.classList.remove('filled'); });
+                        otpCard.classList.remove('shake');
+                        inputs[0].focus();
+                        checkComplete();
+                    }, 800);
+                }
+            } catch (err) {
+                showToast('Network error. Please try again.', 'error');
+            } finally {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = 'Verify Code';
+            }
+        });
+
+        /* ─── Resend ─── */
+        resendBtn.addEventListener('click', async () => {
+            resendBtn.disabled = true;
+            try {
+                const res = await fetch('/send-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast('✅ New OTP sent! Check your inbox.', 'success');
+                    remaining = TOTAL_SEC;
+                    timerSvg.classList.remove('timer-expired');
+                    timerText.classList.remove('text-red-400');
+                } else {
+                    showToast(data.detail || 'Failed to resend', 'error');
+                }
+            } catch (err) {
+                showToast('Network error', 'error');
+            }
+            setTimeout(() => { resendBtn.disabled = false; }, 30000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simplify Documents | Medical Copilot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://kit.fontawesome.com/your-fontawesome-kit.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-indigo-950 to-gray-900 text-gray-300">
+
+    <div class="container mx-auto p-6 max-w-4xl">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-10 relative">
+            <a href="/" class="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-300 rounded-lg transition-colors flex items-center space-x-2 border border-white/10 backdrop-blur-md relative z-10 w-48">
+                <i class="fas fa-arrow-left"></i>
+                <span class="font-medium">Back to Dashboard</span>
+            </a>
+            
+            <div class="flex items-center justify-center absolute left-1/2 transform -translate-x-1/2 w-[500px] pointer-events-none">
+                <span class="text-4xl mr-3 pointer-events-auto">📄</span>
+                <h1 class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-pink-400 to-rose-400 pointer-events-auto text-center">Simplify Documents</h1>
+            </div>
+
+            <div class="w-48 text-right relative z-10">
+                <button id="load-mock-btn" class="px-4 py-2 bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/30 rounded-lg transition-colors text-sm font-medium inline-flex items-center space-x-2">
+                    <i class="fas fa-bolt text-yellow-400"></i>
+                    <span>Load Recent Test</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white/5 backdrop-blur-md p-6 rounded-2xl shadow-xl border border-white/10 flex flex-col mb-8">
+            <h2 class="text-xl font-semibold text-pink-400 mb-4 flex items-center"><i class="fas fa-upload mr-3"></i> Upload Medical Document</h2>
+            
+            <div class="flex-grow flex flex-col">
+                <button id="upload-btn" class="w-full py-8 border-2 border-dashed border-gray-600 hover:border-pink-500/50 hover:bg-pink-500/5 text-gray-400 hover:text-pink-400 font-medium rounded-xl transition-all mb-4 flex flex-col items-center justify-center h-64">
+                    <i class="fas fa-file-medical text-4xl mb-4"></i>
+                    <span class="text-lg">Click to Upload Document Image</span>
+                    <span class="text-sm mt-2 opacity-70">Supports JPG, PNG</span>
+                </button>
+                
+                <input type="file" id="image-upload" accept="image/*" class="hidden" />
+                
+                <div id="image-container" class="hidden relative mb-4 h-64 w-full border border-gray-700 rounded-xl overflow-hidden bg-black/30">
+                    <img id="display-image" src="" alt="Document" class="w-full h-full object-contain" />
+                    <button id="remove-img" class="absolute top-2 right-2 w-8 h-8 bg-black/60 hover:bg-red-500/80 rounded-full text-white flex items-center justify-center backdrop-blur-sm transition-colors">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">Description / Context (Optional)</label>
+                    <textarea id="description-input" rows="2" placeholder="e.g., This is my blood test from last week. I'm worried about my sugar." class="w-full p-4 bg-gray-900/50 border border-gray-700 text-gray-300 rounded-xl focus:ring-2 focus:ring-pink-500/50 focus:border-transparent outline-none transition-all resize-none shadow-inner"></textarea>
+                </div>
+                
+                <button id="submit-simplify" class="w-full mt-6 bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white font-bold py-4 px-6 rounded-xl shadow-lg hover:shadow-pink-500/25 transition-all flex items-center justify-center space-x-2 text-lg">
+                    <i class="fas fa-magic"></i>
+                    <span>Simplify Document</span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Error Message -->
+        <div id="error-container" class="hidden mb-8 p-4 bg-red-500/20 border border-red-500/30 text-red-200 rounded-xl backdrop-blur-sm flex items-start space-x-3">
+            <i class="fas fa-exclamation-triangle mt-1"></i>
+            <p id="error-text" class="flex-1"></p>
+        </div>
+
+        <!-- Response Container -->
+        <div id="response-section" class="hidden mb-12">
+            <h2 class="text-2xl font-bold text-white mb-6 flex items-center">
+                <span class="bg-pink-500/20 text-pink-400 p-2 rounded-lg mr-3"><i class="fas fa-clipboard-check"></i></span>
+                Document Summary
+            </h2>
+            <div class="bg-white/5 backdrop-blur-md p-8 rounded-2xl shadow-xl border border-white/10">
+                <div id="response-content" class="prose prose-invert prose-pink max-w-none text-gray-300 text-lg leading-relaxed"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.getElementById('upload-btn');
+            const input = document.getElementById('image-upload');
+            const display = document.getElementById('display-image');
+            const container = document.getElementById('image-container');
+            const removeBtn = document.getElementById('remove-img');
+
+            btn.addEventListener('click', () => input.click());
+
+            input.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        display.src = e.target.result;
+                        container.classList.remove('hidden');
+                        btn.classList.add('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            removeBtn.addEventListener('click', () => {
+                input.value = '';
+                display.src = '';
+                container.classList.add('hidden');
+                btn.classList.remove('hidden');
+            });
+
+            // Mock Data Integration
+            document.getElementById('load-mock-btn').addEventListener('click', () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 400;
+                canvas.height = 300;
+                const ctx = canvas.getContext('2d');
+                
+                const createMockReport = (title, patientDetails, results, bgColor, callback) => {
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(0, 0, 400, 300);
+                    ctx.fillStyle = bgColor;
+                    ctx.fillRect(0, 0, 400, 50);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 20px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('PATHOLOGY REPORT', 200, 32);
+
+                    ctx.fillStyle = '#334155';
+                    ctx.font = '12px Inter, sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`Date: ${patientDetails.date}`, 20, 75);
+                    ctx.fillText(`Patient ID: ${patientDetails.id}`, 200, 75);
+                    ctx.fillText(title, 20, 95);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(20, 105);
+                    ctx.lineTo(380, 105);
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.stroke();
+
+                    ctx.font = 'bold 12px Inter, sans-serif';
+                    ctx.fillStyle = '#475569';
+                    ctx.fillText('TEST NAME', 20, 130);
+                    ctx.fillText('RESULT', 200, 130);
+                    ctx.fillText('REF. RANGE', 280, 130);
+
+                    ctx.beginPath();
+                    ctx.moveTo(20, 140);
+                    ctx.lineTo(380, 140);
+                    ctx.stroke();
+
+                    ctx.font = '12px Inter, monospace';
+                    let yPos = 165;
+                    results.forEach(row => {
+                        ctx.fillStyle = row.isAbnormal ? '#ef4444' : '#1e293b';
+                        ctx.fillText(row.name, 20, yPos);
+                        ctx.font = 'bold 12px Inter, monospace';
+                        ctx.fillText(row.value, 200, yPos);
+                        ctx.font = '12px Inter, monospace';
+                        ctx.fillStyle = '#64748b';
+                        ctx.fillText(row.range, 280, yPos);
+                        yPos += 25;
+                    });
+                    
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '10px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('*** End of Report ***', 200, 285);
+                    
+                    canvas.toBlob(callback, 'image/jpeg', 0.95);
+                };
+
+                const patient2 = { date: '24-AUG-2023', id: 'PT-98042' };
+                const results2 = [
+                    { name: 'Fasting Blood Sugar', value: '108 mg/dL', range: '70-100', isAbnormal: true },
+                    { name: 'HbA1c', value: '5.8 %', range: '< 5.7', isAbnormal: true },
+                    { name: 'Total Cholesterol', value: '195 mg/dL', range: '< 200', isAbnormal: false },
+                    { name: 'LDL Cholesterol', value: '120 mg/dL', range: '< 100', isAbnormal: true },
+                    { name: 'Triglycerides', value: '165 mg/dL', range: '< 150', isAbnormal: true },
+                    { name: 'Vitamin D (25-OH)', value: '32 ng/mL', range: '30-100', isAbnormal: false }
+                ];
+
+                createMockReport('COMPREHENSIVE METABOLIC PANEL', patient2, results2, '#c026d3', (blob) => {
+                    const file = new File([blob], 'report_aug2023.jpg', { type: 'image/jpeg' });
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    document.getElementById('image-upload').files = dt.files;
+                    document.getElementById('display-image').src = URL.createObjectURL(blob);
+                    document.getElementById('image-container').classList.remove('hidden');
+                    document.getElementById('upload-btn').classList.add('hidden');
+                    document.getElementById('description-input').value = "[MOCK] Please simplify this report for me.";
+                });
+            });
+
+            const submitBtn = document.getElementById('submit-simplify');
+            const errorContainer = document.getElementById('error-container');
+            const errorText = document.getElementById('error-text');
+            const responseSection = document.getElementById('response-section');
+            const responseContent = document.getElementById('response-content');
+
+            submitBtn.addEventListener('click', async () => {
+                const img = document.getElementById('image-upload').files[0];
+                let desc = document.getElementById('description-input').value.trim();
+
+                if (desc.includes('[MOCK]')) {
+                    document.getElementById('description-input').value = desc.replace('[MOCK]', '').trim();
+                }
+
+                if (!img) {
+                    showError('⚠️ Please upload a medical document first.');
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('image', img);
+                formData.append('description', desc);
+
+                try {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Analyzing Document...</span>';
+                    submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+                    errorContainer.classList.add('hidden');
+                    responseSection.classList.add('hidden');
+
+                    const response = await fetch('/api/simplify', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(result.detail || 'An error occurred during analysis.');
+                    }
+
+                    responseContent.innerHTML = marked.parse(result.summary);
+                    responseSection.classList.remove('hidden');
+                    
+                    responseSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                } catch (error) {
+                    console.error('Error:', error);
+                    showError(error.message);
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-magic"></i><span>Simplify Document</span>';
+                    submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                }
+            });
+
+            function showError(message) {
+                errorText.innerHTML = message;
+                errorContainer.classList.remove('hidden');
+                errorContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    </script>
+</body>
+</html>
