@@ -107,7 +107,7 @@ def is_authenticated(request: Request) -> bool:
 async def login_page(request: Request):
     if is_authenticated(request):
         return RedirectResponse(url="/", status_code=302)
-    return templates.TemplateResponse("login.html", {"request": request})
+    return templates.TemplateResponse(request, "login.html")
 
 
 @app.post("/send-otp")
@@ -136,7 +136,7 @@ async def send_otp(request: Request):
 async def verify_otp_page(request: Request):
     if is_authenticated(request):
         return RedirectResponse(url="/", status_code=302)
-    return templates.TemplateResponse("otp.html", {"request": request})
+    return templates.TemplateResponse(request, "otp.html")
 
 
 @app.post("/verify-otp")
@@ -180,31 +180,31 @@ async def logout(request: Request):
 async def dashboard_page(request: Request):
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse("dashboard.html", {"request": request})
+    return templates.TemplateResponse(request, "dashboard.html")
 
 @app.get("/query", response_class=HTMLResponse)
 async def query_page(request: Request):
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request, "index.html")
 
 @app.get("/compare", response_class=HTMLResponse)
 async def compare_page(request: Request):
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse("compare.html", {"request": request})
+    return templates.TemplateResponse(request, "compare.html")
 
 @app.get("/wallet", response_class=HTMLResponse)
 async def wallet_page(request: Request):
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse("wallet.html", {"request": request, "records": MOCK_MEDICAL_RECORDS})
+    return templates.TemplateResponse(request, "wallet.html", {"records": MOCK_MEDICAL_RECORDS})
 
 @app.get("/simplify", response_class=HTMLResponse)
 async def simplify_page(request: Request):
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse("simplify.html", {"request": request})
+    return templates.TemplateResponse(request, "simplify.html")
 
 @app.post("/api/simplify")
 async def simplify_document(request: Request, image: UploadFile = File(...), description: str = Form(default="")):
@@ -348,8 +348,7 @@ async def wallet_add_page(request: Request):
         if title and title.lower() not in default_types:
             custom_types.add(title)
             
-    return templates.TemplateResponse("add_record.html", {
-        "request": request, 
+    return templates.TemplateResponse(request, "add_record.html", {
         "custom_types": sorted(list(custom_types))
     })
 
@@ -424,13 +423,13 @@ async def wallet_detail_page(request: Request, record_id: int):
     if not record:
         return RedirectResponse(url="/wallet", status_code=302)
         
-    return templates.TemplateResponse("wallet_detail.html", {"request": request, "record": record})
+    return templates.TemplateResponse(request, "wallet_detail.html", {"record": record})
 
 @app.get("/timeline", response_class=HTMLResponse)
 async def timeline_page(request: Request):
     if not is_authenticated(request):
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse("timeline.html", {"request": request})
+    return templates.TemplateResponse(request, "timeline.html")
 
 @app.get("/api/timeline_data")
 async def get_timeline_data(request: Request):
