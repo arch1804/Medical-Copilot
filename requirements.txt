@@ -4,6 +4,7 @@ jinja2
 python-multipart
 starlette
 Pillow
+itsdangerous
 requests
 python-dotenv
 python-jose

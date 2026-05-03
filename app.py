@@ -26,7 +26,8 @@ app = FastAPI()
 
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SESSION_SECRET", "medical-copilot-secret-key-change-in-production"))
 
-templates = Jinja2Templates(directory="templates")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
@@ -34,7 +35,9 @@ GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 
 if not GROQ_API_KEY:
-    raise ValueError("GROQ_API_KEY is not set in the .env file")
+    logger.error("GROQ_API_KEY is not set. Please add it to your Vercel Environment Variables.")
+    # We don't raise ValueError here to prevent the function from crashing on startup, 
+    # but features using the key will fail gracefully via the API response.
 
 if not GMAIL_ADDRESS or not GMAIL_APP_PASSWORD:
     logger.warning("GMAIL_ADDRESS or GMAIL_APP_PASSWORD not set — OTP emails will NOT be sent.")
